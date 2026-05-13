@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>GSIS RA 8291 Retirement Estimator Facility</title>
+<style>
+  :root{--blue:#0b5cab;--dark:#172033;--muted:#5e6b7a;--light:#f4f7fb;--line:#dce5f0;--good:#0f766e;--warn:#b45309;--bad:#b91c1c;--card:#ffffff;}
+  *{box-sizing:border-box} body{margin:0;font-family:Arial, Helvetica, sans-serif;background:linear-gradient(135deg,#eef6ff,#ffffff);color:var(--dark)}
+  header{background:var(--blue);color:white;padding:28px 22px;text-align:center} header h1{margin:0;font-size:clamp(22px,4vw,38px)} header p{margin:10px auto 0;max-width:850px;font-size:16px;opacity:.95}
+  main{max-width:1180px;margin:24px auto;padding:0 16px 40px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}.card{background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:0 12px 30px rgba(15,40,80,.08);padding:20px}.card h2{margin:0 0 14px;color:var(--blue);font-size:20px}.full{grid-column:1/-1}.row{display:grid;grid-template-columns:1.15fr .85fr;align-items:center;gap:10px;border-bottom:1px solid #edf2f7;padding:9px 0}.row:last-child{border-bottom:none}label{font-weight:700}.hint{display:block;color:var(--muted);font-weight:400;font-size:12px;margin-top:3px}input,select{width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:15px}input:focus,select:focus{outline:3px solid #bfdbfe;border-color:#3b82f6}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}button{border:0;border-radius:12px;padding:11px 16px;background:var(--blue);color:white;font-weight:700;cursor:pointer}button.secondary{background:#475569}button.light{background:#e2e8f0;color:#0f172a}.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.kpi{border-radius:16px;background:#f8fbff;border:1px solid var(--line);padding:16px}.kpi .label{color:var(--muted);font-size:13px}.kpi .value{font-size:24px;font-weight:800;margin-top:7px}.status{padding:12px 14px;border-radius:12px;font-weight:700}.eligible{background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0}.noteligible{background:#fff7ed;color:#9a3412;border:1px solid #fed7aa}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:14px}th,td{border:1px solid var(--line);padding:9px;text-align:right}th{text-align:center;background:#eaf3ff;color:#0b4f93}td:first-child,th:first-child{text-align:left}.note{color:var(--muted);font-size:13px;line-height:1.45}.formula{background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:12px;font-family:Consolas, monospace;line-height:1.5}.pill{display:inline-block;padding:5px 9px;border-radius:999px;background:#eaf3ff;color:#0b5cab;font-weight:700;font-size:12px}.scenario{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.small{font-size:12px;color:var(--muted)}@media(max-width:900px){.grid,.row,.kpis,.scenario{grid-template-columns:1fr}.full{grid-column:auto}header{text-align:left}.kpi .value{font-size:20px}}@media print{button,.actions{display:none}body{background:white}.card{box-shadow:none;break-inside:avoid}header{background:white;color:#111;border-bottom:2px solid #0b5cab}.grid{display:block}.card{margin-bottom:14px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>GSIS RA 8291 Retirement Estimator Facility</h1>
+  <p>Interactive activity tool for estimating Basic Monthly Pension and comparing the two common RA 8291 retirement options. For learning and planning only; final computation must be validated with GSIS records.</p>
+</header>
+<main>
+  <section class="grid">
+    <div class="card">
+      <h2>1. Participant Inputs</h2>
+      <div class="row"><label>Current age at retirement <span class="hint">RA 8291 retirement eligibility generally requires at least age 60.</span></label><input id="age" type="number" value="60" min="0" step="0.01"></div>
+      <div class="row"><label>Average Monthly Compensation (AMC) <span class="hint">Average monthly compensation for last 36 months with paid premiums.</span></label><input id="amc" type="number" value="50000" min="0" step="0.01"></div>
+      <div class="row"><label>Periods with Paid Premiums (PPP), in years <span class="hint">Use actual GSIS PPP where available, not merely calendar years of service.</span></label><input id="ppp" type="number" value="30" min="0" step="0.0001"></div>
+      <div class="row"><label>Months to compare after retirement <span class="hint">Use 60 months to show first 5 years, or longer to compare lifetime timing.</span></label><input id="months" type="number" value="120" min="1" step="1"></div>
+      <div class="row"><label>Monthly pension increase after year 5 <span class="hint">Optional scenario assumption only; enter 0 if unknown.</span></label><input id="increase" type="number" value="0" min="0" step="0.01"></div>
+      <div class="actions">
+        <button onclick="calculate()">Calculate</button>
+        <button class="secondary" onclick="window.print()">Print / Save PDF</button>
+        <button class="light" onclick="resetSample()">Reset Sample</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>2. Eligibility and Formula</h2>
+      <div id="eligibility" class="status eligible">Eligible based on age and PPP inputs.</div>
+      <p class="note">This tool uses the commonly cited RA 8291 computation: RAMC = AMC + ₱700; BMP = 2.5% × RAMC × PPP, subject to the maximum of 90% of AMC. It also shows Option 1 and Option 2 timing differences.</p>
+      <div class="formula">
+        RAMC = AMC + 700<br>
+        Computed BMP = 0.025 × RAMC × PPP<br>
+        Actual BMP = lower of Computed BMP or 90% × AMC<br><br>
+        Option 1 = 60 × BMP now, pension starts after 5 years<br>
+        Option 2 = 18 × BMP now, pension starts immediately
+      </div>
+      <p class="small">Not included: loan deductions, survivorship, disability rules, arrears, taxes if any, special cases, data corrections, and other GSIS-specific adjustments.</p>
+    </div>
+    <div class="card full">
+      <h2>3. Results Dashboard</h2>
+      <div class="kpis">
+        <div class="kpi"><div class="label">Revalued AMC</div><div id="ramc" class="value">—</div></div>
+        <div class="kpi"><div class="label">Computed BMP before cap</div><div id="computedBmp" class="value">—</div></div>
+        <div class="kpi"><div class="label">90% of AMC cap</div><div id="cap" class="value">—</div></div>
+        <div class="kpi"><div class="label">Estimated Monthly Pension</div><div id="actualBmp" class="value">—</div></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>4. Option Comparison</h2>
+      <div class="tablewrap"><table>
+        <thead><tr><th>Item</th><th>Option 1: 5-Year Lump Sum</th><th>Option 2: 18-Month Cash + Immediate Pension</th></tr></thead>
+        <tbody>
+          <tr><td>Cash received at retirement</td><td id="opt1Now">—</td><td id="opt2Now">—</td></tr>
+          <tr><td>Monthly pension during first 5 years</td><td id="opt1First">—</td><td id="opt2First">—</td></tr>
+          <tr><td>Monthly pension after 5 years</td><td id="opt1After">—</td><td id="opt2After">—</td></tr>
+          <tr><td>Total benefits by selected month</td><td id="opt1Total">—</td><td id="opt2Total">—</td></tr>
+          <tr><td>Difference</td><td colspan="2" id="difference">—</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+    <div class="card">
+      <h2>5. Facilitator Prompts</h2>
+      <p><span class="pill">Activity</span> Ask participants to enter different AMC and PPP values, then observe which factor affects pension more.</p>
+      <p><span class="pill">Discussion</span> Why does a higher last 36-month AMC matter? Why should actual GSIS PPP be verified before retirement planning?</p>
+      <p><span class="pill">Decision Point</span> Compare Option 1 and Option 2 based on liquidity needs, health, other income, debt obligations, and household expenses.</p>
+      <p class="note">Suggested caveat for your boss: “This is an estimator for learning. For personal decisions, members should request a tentative computation from GSIS through official channels.”</p>
+    </div>
+    <div class="card full">
+      <h2>6. Quick Scenario Table</h2>
+      <div class="scenario">
+        <div><strong>Lower PPP</strong><p id="scenarioLow" class="note">—</p></div>
+        <div><strong>Current Input</strong><p id="scenarioMid" class="note">—</p></div>
+        <div><strong>Higher PPP</strong><p id="scenarioHigh" class="note">—</p></div>
+      </div>
+    </div>
+  </section>
+  <section class="card full" style="margin-top:18px">
+    <h2>Sources and Limitations</h2>
+    <p class="note">Formula basis: official GSIS RA 8291 retirement guidance and GSIS retirement benefit pages. This tool is not affiliated with GSIS and does not connect to GSIS records. Results are estimates only.</p>
+  </section>
+</main>
+<script>
+function money(n){return '₱' + Number(n||0).toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function num(id){return parseFloat(document.getElementById(id).value)||0;}
+function calcBmp(amc, ppp){const ramc=amc+700; const computed=.025*ramc*ppp; const cap=.9*amc; return {ramc, computed, cap, actual: Math.min(computed,cap)};}
+function totalOption1(bmp, months, inc){let total=60*bmp; for(let m=61;m<=months;m++){ total += bmp*(1+inc/100); } return total;}
+function totalOption2(bmp, months, inc){let total=18*bmp; for(let m=1;m<=months;m++){ total += bmp*(m>60?(1+inc/100):1); } return total;}
+function calculate(){
+ const age=num('age'), amc=num('amc'), ppp=num('ppp'), months=Math.max(1,Math.floor(num('months'))), inc=num('increase');
+ const r=calcBmp(amc,ppp); const eligible=age>=60 && ppp>=15;
+ const el=document.getElementById('eligibility'); el.className='status '+(eligible?'eligible':'noteligible'); el.textContent=eligible?'Eligible based on age and PPP inputs.':'Not eligible based on the age/PPP inputs. RA 8291 generally requires at least age 60 and 15 years of service/PPP.';
+ document.getElementById('ramc').textContent=money(r.ramc); document.getElementById('computedBmp').textContent=money(r.computed); document.getElementById('cap').textContent=money(r.cap); document.getElementById('actualBmp').textContent=money(r.actual);
+ const bmp=r.actual; const opt1Now=60*bmp, opt2Now=18*bmp; const opt1Total=totalOption1(bmp,months,inc), opt2Total=totalOption2(bmp,months,inc);
+ document.getElementById('opt1Now').textContent=money(opt1Now); document.getElementById('opt2Now').textContent=money(opt2Now);
+ document.getElementById('opt1First').textContent='₱0.00'; document.getElementById('opt2First').textContent=money(bmp);
+ const after=money(bmp*(1+inc/100)); document.getElementById('opt1After').textContent=after; document.getElementById('opt2After').textContent=after;
+ document.getElementById('opt1Total').textContent=money(opt1Total); document.getElementById('opt2Total').textContent=money(opt2Total);
+ const diff=opt2Total-opt1Total; document.getElementById('difference').textContent=(diff>=0?'Option 2 higher by ':'Option 1 higher by ')+money(Math.abs(diff))+' by month '+months+'.';
+ const low=calcBmp(amc,Math.max(15,ppp-5)).actual, high=calcBmp(amc,ppp+5).actual;
+ document.getElementById('scenarioLow').textContent='PPP '+Math.max(15,ppp-5).toFixed(2)+' years: estimated pension '+money(low)+'.';
+ document.getElementById('scenarioMid').textContent='PPP '+ppp.toFixed(2)+' years: estimated pension '+money(bmp)+'.';
+ document.getElementById('scenarioHigh').textContent='PPP '+(ppp+5).toFixed(2)+' years: estimated pension '+money(high)+'.';
+}
+function resetSample(){document.getElementById('age').value=60;document.getElementById('amc').value=50000;document.getElementById('ppp').value=30;document.getElementById('months').value=120;document.getElementById('increase').value=0;calculate();}
+calculate();
+</script>
+</body>
+</html>
